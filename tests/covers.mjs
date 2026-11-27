@@ -1,10 +1,7 @@
-// The two store covers (1920x1080, 800x800), rendered from the game itself at High: a runner sprinting down Clackjaw's Den (Stage 3
-// of Midnight Manor), Clackjaw lunging after them a few studs behind (his keycap teeth, his long clawed arms), the stage's keycap
-// colourway and the haunted walls, with the FRIGHT KEYS title, the +1 SPEED badge, "+1" pops and the tagline over it.
-// How: no floating numbers or name tag, the HUD hidden; the runner comes through Stage 3's door at the stage's own pace (so
-// Clackjaw keeps close), the camera in front of them looking back; the frame is held (the game's next animation frame is kept back)
-// the moment Clackjaw is the wanted distance behind (a run that misses it, or a catch, goes again). Then the lettering.
-// Run: node tests/covers.mjs   (TEST_PORT / VITE_PORT move it)
+// The two store covers (1920x1080, 800x800), rendered from the game itself at High: a runner sprinting out of Midnight Manor's first
+// hall towards you, Clackjaw roaring a few studs behind them, the purple keycaps and the haunted walls, with the FRIGHT KEYS title,
+// the +1 SPEED badge, "+1" pops and the tagline over it. A posed shot (the runner runs, Clackjaw is placed each frame), the frame
+// held for the screenshot. Run: node tests/covers.mjs   (ONLY=1920 or 800 for one; TEST_PORT / VITE_PORT move it)
 import fs from 'node:fs';
 import path from 'node:path';
 import { startServer, startVite, stopAll, launch, open, qa, sleep, ROOT, TEST_PORT } from './lib.mjs';
@@ -49,73 +46,52 @@ function lettering(w, h, pops) {
         + `<div style="position:absolute;left:50%;bottom:${sq ? 22 : 34}px;transform:translateX(-50%);white-space:nowrap;font-family:${F};font-size:${tag}px;line-height:1;padding:${tag * 0.26}px ${tag * 0.55}px ${tag * 0.12}px;border-radius:${tag * 0.32}px;background:linear-gradient(rgba(34,40,78,.95),rgba(18,20,44,.95));border:${sq ? 5 : 6}px solid #ffd23a;box-shadow:0 8px 0 ${N},0 14px 26px rgba(30,10,0,.5);color:#fff;letter-spacing:.02em">${sq ? '' : 'ESCAPE THE KEYS · '}<span style="color:#ff6a5a">RUN</span> FROM CLACKJAW!</div></div>`;
 }
 
-// ----- the shots: Midnight Manor's Clackjaw's Den (Stage 3, index 2). cam: [yaw, pitch, distance] (yaw near PI: in front, looking
-// back); gap: how far behind the runner Clackjaw's jaws are (studs, a range); strides: where in the run cycle
-const STAGE = 2;
+// ----- the shots (posed: see below) -----
 const SHOTS = [
-    { w: 1920, h: 1080, name: 'cover-1920x1080.png', cam: [Math.PI - 0.22, 0.42, 18], gap: [5.5, 9.5], strides: [0.9, 3.95],
-        pops: [[22, 50, 118, -8, '+1'], [78, 47, 96, 7, '+1'], [14, 70, 78, -5, '+1'], [86, 68, 70, 6, '+1']] },
-    { w: 800, h: 800, name: 'cover-800x800.png', cam: [Math.PI - 0.22, 0.42, 18], gap: [5.5, 9.5], strides: [0.9, 3.95],
-        pops: [[14, 56, 76, -9, '+1'], [86, 54, 64, 8, '+1']] },
+    { w: 1920, h: 1080, name: 'cover-1920x1080.png', start: -36, cam: [Math.PI - 0.2, 0.15, 14.5], gap: 6.8, off: 2.2,
+        pops: [[16, 52, 118, -8, '+1'], [83, 50, 96, 7, '+1'], [10, 73, 78, -5, '+1'], [90, 70, 70, 6, '+1']] },
+    { w: 800, h: 800, name: 'cover-800x800.png', start: -36, cam: [Math.PI - 0.24, 0.19, 15.5], gap: 6.6, off: 1.9,
+        pops: [[13, 56, 76, -9, '+1'], [87, 54, 64, 8, '+1']] },
 ];
 try {
     for (const s of SHOTS.filter((x) => !process.env.ONLY || String(x.w) === process.env.ONLY)) {
         const page = await open(browser, 'http://localhost:5789/', { w: s.w, h: s.h, dpr: 1, q: 'high', uid: 'cover' + s.w + Date.now() });
-        // Level 1, the guide's chevrons gone (they stop for a seasoned player), a rainbow trail
-        await qa(page, () => { const q = window.__qa; q.noWatch(true); q.close(); window.__noFloat = true; q.give({ wins: 5e6, gems: 3000, lv: 8, best: 9, steps: 10000 }); });
+        // a posed shot: Stage 1 (nothing there chases), the runner sprinting towards the camera, Clackjaw placed roaring behind them; the
+        // daily reward claimed first so nothing pops up
+        await qa(page, () => { const q = window.__qa; q.noWatch(true); q.close(); window.__noFloat = true; q.give({ lv: 4, steps: 10000 }); q.send('daily', {}); });
         await sleep(2500);
-        await qa(page, () => { window.__qa.send('trail', { i: 8 }); });
-        await sleep(800);
         await qa(page, () => {
-            const q = window.__qa; q.close();
+            const q = window.__qa; q.close(); q.close();
             const me = q.me(); if (me && me.label) me.label.visible = false;
-            for (const sel of ['#hud', '#touch', '#toasts', '#bigText', '#popup', '#winPop', '#lvlUp', '#fps', '#tips', '#wallBar', '#revive', '#padHint', '#promptBtn', '#flyLayer', '#queueBar', '#flash']) { const e = document.querySelector(sel); if (e) e.style.display = 'none'; }
+            for (const sel of ['#hud', '#touch', '#toasts', '#bigText', '#popup', '#winPop', '#lvlUp', '#fps', '#tips', '#wallBar', '#revive', '#padHint', '#promptBtn', '#flyLayer', '#flash', '#modal', '#confirm', '#dark', '#veil', '#jaws', '#countdown', '#speedLines']) { const e = document.querySelector(sel); if (e) e.style.display = 'none'; }
+            document.querySelector('#view').style.filter = 'brightness(1.4) contrast(1.07) saturate(1.15)';
         });
-        const got = await page.evaluate(async (s, STAGE) => {
-            const q = window.__qa, plan = q.stagePlan(STAGE);
-            // (a chemical tank between the camera and the runner, or Clackjaw behind them: not this frame; nor one where he's still coming up
-            // out of his vent: 1.4 s after the run starts he's out and running)
-            const blocked = (tx, tz, chaser) => {
-                const c = q.camera.position, dx = tx - c.x, dz = tz - c.z, L2 = dx * dx + dz * dz || 1;
-                for (const o of plan.list) {
-                    // (a low barrier between the camera and them, or one they're at; a slime pit they're about to jump or over)
-                    if (!chaser && o.kind === 'hurdle' && ((o.z - c.z) * (o.z - tz) < 0 || Math.abs(o.z - tz) < 5)) return true;
-                    if (!chaser && o.kind === 'pool' && tz < o.z1 + 10 && tz > o.z0 - 6) return true;
-                    if (o.kind !== 'pillars') continue;
-                    for (const p of o.list) { const t = Math.max(0, Math.min(1, ((p.x - c.x) * dx + (p.z - c.z) * dz) / L2)); if (Math.hypot(p.x - (c.x + t * dx), p.z - (c.z + t * dz)) < p.s / 2 + 1.4) return true; }
-                }
-                return false;
-            };
-            const stride = () => { const m = q.me(), r = m && m.blox && m.blox.motion ? m.blox.motion.anim.loco.phase : 0; return s.strides.some((x) => { const d = Math.abs(r - x); return Math.min(d, Math.PI * 2 - d) < 0.15; }); };
-            let wait = false, goAt = 0, jumpHeld = false;
-            // (the stage's own Recommended Level: Clackjaw runs nearly as fast as the runner, so it stays close)
-            const go = () => { goAt = performance.now(); q.camFree(true); q.give({ lv: 4 }); q.teleport(0, 0, q.wallZ(STAGE) + 6, Math.PI); q.look(s.cam[0], s.cam[1], s.cam[2]); q.key('KeyS', true); };
-            // (the camera's in front looking back: S runs the runner up the course, towards it)
-            go();
+        const got = await page.evaluate(async (s) => {
+            const q = window.__qa;
+            q.camFree(true);
+            q.teleport(0, 0, s.start, Math.PI);
+            q.look(s.cam[0], s.cam[1], s.cam[2]);
+            await new Promise((r) => setTimeout(r, 1200));
             const t0 = performance.now();
+            q.key('KeyS', true);
             return await new Promise((res) => {
                 const f = () => {
-                    const b = q.P.b, st = q.state(), c = q.chase();
+                    const b = q.P.b, t = performance.now() / 1000, el = performance.now() - t0, fx = q.view().stageFx;
                     q.look(s.cam[0], s.cam[1], s.cam[2]);
-                    // (over the low barriers and the slime pits as a player would: JUMP held from just short of one until the landing)
-                    { let j = jumpHeld && !b.onGround; for (const o of plan.list) { const d = b.z - (o.kind === 'pool' ? o.z1 : o.z); if ((o.kind === 'hurdle' || o.kind === 'pool') && d > 0.4 && d < 4.6) j = true; } if (j !== jumpHeld) { jumpHeld = j; q.key('Space', j); } }
-                    if (!wait && c.on && performance.now() - goAt > 1400 && c.gap >= s.gap[0] && c.gap <= s.gap[1] && b.z < q.wallZ(STAGE) - 4 && !st.dead && !blocked(b.x, b.z) && !blocked(b.x, b.z + c.gap, true)) {
+                    fx.chaser(true, b.x + s.off, 0, b.z + s.gap, 0, t, 'burst', 'monster');
+                    const m = q.me(), phase = m && m.blox && m.blox.motion ? m.blox.motion.anim.loco.phase : 0;
+                    const goodStride = [0.9, 3.95].some((x) => { const d = Math.abs(phase - x); return Math.min(d, Math.PI * 2 - d) < 0.2; });
+                    if ((el > 330 && goodStride) || el > 620) {
                         // hold this frame: the game's next one is kept back (and given back after the screenshot)
                         window.__raf = window.requestAnimationFrame; window.__held = [];
                         window.requestAnimationFrame = (cb) => { window.__held.push(cb); return 0; };
-                        return res({ gap: c.gap, secs: +((performance.now() - t0) / 1000).toFixed(1) });
-                    }
-                    if (performance.now() - t0 > 200000) return res({ failed: true });
-                    // too far up the stage with no shot, or caught: again (the death card's BACK TO LAB HQ first)
-                    if (!wait && (b.z < q.wallZ(STAGE + 1) + 20 || st.dead)) {
-                        wait = true;
-                        setTimeout(() => { if (q.P.dead) q.actions.giveUp(); setTimeout(() => { wait = false; go(); }, 3600); }, st.dead ? 400 : 50);
+                        return res({ z: +b.z.toFixed(1), el: Math.round(el) });
                     }
                     requestAnimationFrame(f);
                 };
                 requestAnimationFrame(f);
             });
-        }, s, STAGE);
+        }, s);
         await sleep(150);
         await page.evaluate((html) => { const d = document.createElement('div'); d.innerHTML = html; document.body.appendChild(d.firstChild); }, lettering(s.w, s.h, s.pops));
         await page.evaluate(() => document.fonts.ready);
