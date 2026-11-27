@@ -153,7 +153,7 @@ intensity. No audio nodes are built per note while playing.
 - **Effects:**
   - Clackjaw's screech, the Maw's chomp, iron gate slams, lava bloops.
   - Music-box chimes for Wins.
-  - Key clacks under your feet.
+  - A clack as each key under you goes down.
 
 ## Graphics and performance
 
@@ -162,6 +162,8 @@ Matte only: Lambert and unlit materials, no reflections, environment maps, bloom
 the halls.
 - Each hall's walls, beams, wainscot and timber doors are merged per material. The keycap floor is instanced per chunk, and chunks
   out of view are skipped.
+- **The keys under you:** each key under a foot goes down on its own spring and bounces back up. Runners stand on the pressed
+  key's top, so feet never sink into it. Only the moving keys go to the shader (up to 24, yours first).
 - **Wall decor:** 16 canvas-drawn trinkets in one atlas, batched into a single draw and culled per stage. Candle flicker runs in the
   shader.
 - **Hazards:** each kind is pooled and instanced: Grinballs, Maw jaws and teeth, gate bars, lanterns, lava planes.
@@ -225,7 +227,7 @@ Client files:
 | `main.js` | Boot, your runner, judging the hazards, the death screen, the network, the camera, input, the autopilot |
 | `world.js`, `lobby.js`, `decor.js` | The halls and doors, the Foyer, the wall trinkets |
 | `stagefx.js`, `monster.js`, `spider.js`, `grinball.js`, `maw.js`, `lava.js` | The moving hazards and the monsters |
-| `keycaps.js` | The instanced keycap floor with per-key colourways and glowing legends |
+| `keycaps.js` | The instanced keycap floor: per-key colourways, glowing legends, the keys going down underfoot |
 | `ui.js`, `index.html`, `icons.js` | The HUD, panels, death card, drawn icons and item art |
 | `pals.js` | The floating items |
 | `audio.js`, `fk-sound.js`, `asmr.js` | Music, horror effects, key clacks |

@@ -87,7 +87,8 @@ export function buildVBridges(group, wi, list, low) {
                 if (form <= 0) { mesh.setMatrixAt(i, m4.makeScale(0, 0, 0)); dirty = true; continue; }
                 // rising out of the lava; shaking and reddening before it drops
                 const rise = (1 - form) * (1 - form), jit = warn > 0 ? Math.sin(t * 46 + k.ph) * 0.18 * warn : 0;
-                vP.set(k.x + jit, k.b.f + 0.45 - rise * 2.6 + (warn > 0 ? Math.sin(t * 31 + k.ph * 3) * 0.12 * warn : 0), k.z);
+                // (its top just over the floor you walk on)
+                vP.set(k.x + jit, k.b.f - 0.44 - rise * 2.6 + (warn > 0 ? Math.sin(t * 31 + k.ph * 3) * 0.12 * warn : 0), k.z);
                 vS.set(k.sx, 0.95 * Math.max(0.3, form), k.sz);
                 q4.setFromAxisAngle(UP, jit * 0.25);
                 mesh.setMatrixAt(i, m4.compose(vP, q4, vS));

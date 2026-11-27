@@ -15,7 +15,7 @@ import * as FX from './fx.js';
 import { render, updateFx, setQuality, getQuality, autoQualityAllowed, shadowDue, setResScale, getResScale, fxWarmGroup, fxShowAll, updateAmbient, setSpeedLines, confetti, screenConfetti, shieldFx } from './fx.js';
 import { buildHub, onJellyBed } from './world.js';
 import { buildClaimPads } from './claimpads.js';
-import { jellyHit, jellyPressBegin, jellyPress, jellyPressEnd } from './keycaps.js';
+import { jellyHit, pressBegin, pressAt, pressEnd, rideOn, FOOT, KEY_TOP, jellyU } from './keycaps.js';
 import { buildArena } from './arenaview.js';
 import { installIcons } from './icons.js';
 import * as SH from './shadows.js';
@@ -160,7 +160,7 @@ async function switchWorld(w, x, z) {
 // =====================================================================================
 const P = {
     b: newBody(W.spawn.x, 0, W.spawn.z), facing: Math.PI, moving: false, world: null, hub: null,
-    jumpPress: -9, lastJump: -9, minVy: 0, auto: null, frozen: false, snaps: 0, groundY: 0, floatT: -9, sndT: -9,
+    jumpPress: -9, lastJump: -9, minVy: 0, auto: null, frozen: false, snaps: 0, groundY: 0, floatT: -9, sndT: -9, ride: 0, rideT: 0,
     portalAt: -9, gateAt: -9, endAt: -9, stunUntil: -9, boostUntil: -9, dashUntil: -9, dashReady: 0, holdDash: false, pilotDash: false,
     tread: -1, treadK: 0, treadAcc: 0, treadLast: -1, distAcc: 0, lastX: W.spawn.x, lastZ: W.spawn.z,
     padT: new Float64Array(WALLS_N).fill(-99), fellAt: -9, v: CFG.walk, stepK: 0,
@@ -335,7 +335,7 @@ function updateMe(dt) {
         jellyHit(b.x, b.z, 2.6);
         playAsmr('jump', 0.55, 0.7 + RND() * 0.1);
         fovKick = Math.max(fovKick, 3); shake = Math.max(shake, 0.15);
-        if (!lowQ) FX.ring(FX.tmpV.set(b.x, b.y + 0.2, b.z), 0xffffff, 7, 0.35);
+        if (!lowQ) FX.ring(FX.tmpV.set(b.x, b.y + KEY_TOP + 0.1, b.z), 0xffffff, 7, 0.35);
     }
     if (ev === 1 || ev === 2) {
         // that press is used up: one press, one jump
@@ -349,7 +349,7 @@ function updateMe(dt) {
         me.squash(k);
         jellyHit(b.x, b.z, 0.9 + k * 1.1);
         playAsmr('land', 0.5, 0.9);
-        if (!lowQ && k > 0.6) FX.dust(FX.tmpV.set(b.x, b.y + 0.2, b.z), 6, 0.6);
+        if (!lowQ && k > 0.6) FX.dust(FX.tmpV.set(b.x, b.y + KEY_TOP, b.z), 6, 0.6);
         P.minVy = 0;
     }
     if (P.moving) P.facing = lerpA(P.facing, Math.atan2(mx, mz), 1 - Math.exp(-dt * 14));
@@ -358,21 +358,10 @@ function updateMe(dt) {
     if (b.onGround && P.moving && !A && moved < 6) {
         P.distAcc += moved;
         const st = strideOf(P.v);
-        const onJ = b.z < W.plaza.z0 || onJellyBed(b.x, b.z);
+        const onKeys = !!(view && view.jelly && view.jelly.keyTopAt(b.x, b.z, FOOT) !== null);
         while (P.distAcc >= st) {
             P.distAcc -= st; takeStep(-1);
-            if (!window.__noStepSound && t - P.sndT > (lowQ ? 0.16 : 0.07)) { P.sndT = t; playAsmr(onJ ? 'step' : 'crunch', onJ ? 0.42 : 0.34, 0.95 + RND() * 0.2); }
-            // a step on the jelly flicks up a drop of it behind your heel
-            if (!lowQ && onJ && b.z < W.plaza.z0) { const c = WORLDS[S.world || 0].keys; FX.splash(FX.tmpV.set(b.x + (RND() - 0.5) * 0.7, b.y, b.z + 0.4), c[(RND() * 3) | 0], P.v > 30 ? 2 : 1, 0.35); }
-        }
-    }
-    // the jelly under you: a ripple every couple of studs you run (a squish in a race, where steps aren't counted)
-    if (b.onGround && P.moving && moved < 6) {
-        P.jellyAcc = (P.jellyAcc || 0) + moved;
-        if (P.jellyAcc > 2.4) {
-            P.jellyAcc = 0;
-            jellyHit(b.x + (RND() - 0.5) * 0.8, b.z, 0.85);
-            if (A && !window.__noStepSound && t - P.sndT > (lowQ ? 0.2 : 0.11)) { P.sndT = t; playAsmr('step', 0.36, 0.95 + RND() * 0.2); }
+            if (!onKeys && !window.__noStepSound && t - P.sndT > (lowQ ? 0.16 : 0.07)) { P.sndT = t; playAsmr('crunch', 0.34, 0.95 + RND() * 0.2); }
         }
     }
     // on a treadmill: your legs go by themselves (faster while you hold DASH); every step x the belt
@@ -403,6 +392,10 @@ function updateMe(dt) {
         ry = lerpA(ry, BELT.face ?? Math.PI, e);
     }
     if (P.tread >= 0) P.treadLast = P.tread;
+    // on keys you stand on the pressed key's top (it goes down under you), never with your feet inside it
+    if (b.onGround) { const top = !A && P.tread < 0 && view && view.jelly ? view.jelly.keyTopAt(b.x, b.z, FOOT) : null; P.rideT = rideOn(top, b.y - flY(b.z)); }
+    P.ride += ((P.rideT || 0) - P.ride) * (1 - Math.exp(-dt * 20));
+    dy += P.ride * (1 - P.treadK);
     if (cine.on && cine.sink) dy -= cine.sink;
     P.vx = dx; P.vy = dy; P.vz = dz;
     P.stepK = Math.max(0, P.stepK - dt * 6);
@@ -844,7 +837,7 @@ function updateGuide(t) {
     const dx = g.x - b.x, dz = g.z - b.z, d = Math.hypot(dx, dz);
     if (d < 7) { guide.count = 0; guide.visible = false; guideOn = false; return; }
     guideOn = true; guide.visible = true;
-    const ux = dx / d, uz = dz / d, gap = 6, off = (t * 11) % gap, y = (b.onGround ? b.y : P.groundY) + 0.42;
+    const ux = dx / d, uz = dz / d, gap = 6, off = (t * 11) % gap, y = (b.onGround ? b.y : P.groundY) + KEY_TOP + 0.14;
     guideQ.setFromAxisAngle(guideUp, Math.atan2(ux, uz) + Math.PI);
     let n = 0;
     for (let i = 0; i < GUIDE_N; i++) {
@@ -1686,14 +1679,16 @@ class Remote {
                 x += (s.x - x) * e; y += (0.55 - y) * e; z += (s.z + 1 - z) * e; ry = lerpA(ry, Math.PI, e);
             }
             const down = smp.a === 4, spd = this.treadK > 0.35 ? 22 : smp.speed;
+            // (on keys: on the pressed key's top, like you)
+            if (!air && !A && view && view.jelly) { const top = this.treadK > 0.3 ? null : view.jelly.keyTopAt(x, z, FOOT); this.rideT = rideOn(top, y - flY(z)); }
+            this.ride = (this.ride || 0) + ((this.rideT || 0) - (this.ride || 0)) * Math.min(1, dt * 20);
+            y += this.ride;
             const q = remSt; q.x = x; q.y = y; q.z = z; q.ry = ry; q.air = air && this.treadK < 0.3; q.moving = ((smp.a === 1 || smp.speed > 2) || this.treadK > 0.35) && !down; q.speed = spd; q.vy = this.vy; q.far = far; q.pose = down ? 'down' : null; q.lick = 0; q.sprint = spd > 30;
             this.char.update(dt, t, q);
             if (!far && !A) { this.team.set(p.team); this.team.update(dt, t, smp.x, smp.y, smp.z, this.char.root.rotation.y, q.moving); }
             if (!far && q.moving && !q.air && d2 < 60 * 60 && t - (this.sndT || -9) > 0.28) {
                 this.sndT = t;
-                const onJ = !!A || z < W.plaza.z0 || onJellyBed(x, z);
-                if (onJ) jellyHit(x, z, 0.7);
-                if (d2 < 40 * 40) playAsmr(onJ ? 'step' : 'crunch', 0.12 * (1 - Math.sqrt(d2) / 45), 0.95 + RND() * 0.2, panOf(x, z));
+                if (d2 < 40 * 40) playAsmr('step', 0.12 * (1 - Math.sqrt(d2) / 45), 0.95 + RND() * 0.2, panOf(x, z));
             }
             this.x = x; this.y = y; this.z = z;
         }
@@ -2212,19 +2207,27 @@ function onBoxityChat(m) {
 // Every frame
 // =====================================================================================
 let clockT = 0, slowT = 0, pingT = 0, metaT = 20;
-// who's pressing the keys down this frame: you, the nearest others
-function jellyPresses() {
-    jellyPressBegin();
-    const b = P.b, lift = b.onGround ? 0 : Math.max(0, b.y - (P.groundY || 0));
-    jellyPress(P.vx, P.vz, 2.9, clamp(1 - lift / 2.5, 0, 1));
-    let n = 1;
-    for (const r of remotes.values()) {
-        if (n >= 5) break;
-        if (!r.here || r.x === undefined || Math.abs(r.z - P.vz) > 80 || Math.abs(r.x - P.vx) > 80) continue;
-        jellyPress(r.x, r.z, 2.9, (r.y || 0) > 1.5 ? 0 : 1);
-        n++;
+// the keys under every foot this frame go down: yours (a touch ahead of your stride), the nearest others', Clackjaw's; your own key
+// going down clacks (sound and key together: the keyboard's feel)
+function jellyPresses(dt) {
+    const J = A ? A.view && A.view.jelly : view && view.jelly;
+    pressBegin();
+    let fresh = 0;
+    if (J && J.keysAt) {
+        const b = P.b;
+        // (the key you're on, and the one your next stride is coming down on)
+        if (b.onGround && !P.dead && P.treadK < 0.3) fresh = pressAt(J, P.vx, P.vz, FOOT, true) + pressAt(J, P.vx + b.vx * 0.055, P.vz + b.vz * 0.055, 0.45, true);
+        let n = 0;
+        for (const r of remotes.values()) {
+            if (n >= 4) break;
+            if (!r.here || r.x === undefined || Math.abs(r.z - P.vz) > 70 || Math.abs(r.x - P.vx) > 60 || r.y - flY(r.z) > 1.6) continue;
+            pressAt(J, r.x, r.z, FOOT);
+            n++;
+        }
+        if (chase.on && !chase.wall) pressAt(J, chase.x, chase.jz, 1.6);
     }
-    jellyPressEnd();
+    pressEnd(dt);
+    if (fresh && !window.__noStepSound && clockT - (P.keyT || -9) > (lowQ ? 0.09 : 0.055)) { P.keyT = clockT; playAsmr('step', 0.36, 0.9 + RND() * 0.22); }
 }
 // BLACKOUT (shared/config.js): the lights out on the course, a lantern's circle round you, eyes in the dark; a run claimed now pays double
 let dark = 0, darkWarned = false, darkTxtK = '';
@@ -2269,7 +2272,7 @@ function update(dt) {
     updateSteps();
     updatePrompt();
     syncRemotes(dt, t);
-    jellyPresses();
+    jellyPresses(dt);
     stageHud();
     musicZone();
     updateGuide(t);
@@ -2333,8 +2336,8 @@ function contactShadows() {
     SH.shadowsOn(lowQ);
     if (!lowQ) { SH.begin(); SH.end(); return; }
     SH.begin();
-    SH.add(P.vx, 0, P.vz, Math.max(0, P.vy), 3);
-    for (const r of remotes.values()) if (r.here && r.x !== undefined) SH.add(r.x, 0, r.z, Math.max(0, r.y), 3);
+    { const gy = P.b.onGround ? P.vy : (P.groundY || flY(P.vz)) + P.ride; SH.add(P.vx, gy, P.vz, Math.max(0, P.vy - gy), 3); }
+    for (const r of remotes.values()) if (r.here && r.x !== undefined) { const gy = flY(r.z) + (r.ride || 0); SH.add(r.x, gy, r.z, Math.max(0, r.y - gy), 3); }
     SH.end();
 }
 const AMB = { hazard: { color: 0xfff4c8, dir: 0.08, snow: false }, biolab: { color: 0xffc8ec, dir: 0.12, snow: false }, cryo: { color: 0xeaf8ff, dir: 0.16, snow: true }, void: { color: 0xc8b8ff, dir: 0.22, snow: false } };
@@ -2814,6 +2817,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_QA) {
         padNav,
         guideTarget,
         checkpoint,
+        floorAt: (z) => flY(z),
         northEnd,
         stageType: (k) => stagePlan(S.world || 0, k).type,
         stagePlan: (k) => stagePlan(S.world || 0, k),
@@ -2821,6 +2825,8 @@ if (import.meta.env.DEV || import.meta.env.VITE_QA) {
         tpPost: (i) => { const sp = postSpot(i || 0); teleport(sp.x, 0, sp.z + 1, Math.PI); },
         chase: () => ({ on: chase.on, gap: +(chase.jz - P.b.z).toFixed(1), cam: +chaseCam.toFixed(2) }),
         camAt: () => camera.position.toArray().map((v) => +v.toFixed(1)),
+        // (QA: the key under your foot: how far down it is, how high your feet are drawn over your body's)
+        keyUnder: (r) => { let hit = null, hi = -1e9, d = 0; if (view && view.jelly) view.jelly.keysAt(P.vx, P.vz, r ?? FOOT, (k) => { const u = jellyU.uKeys.value.find((v) => v.w > 0.5 && Math.abs(v.x - k.x) < 0.05 && Math.abs(v.y - k.z) < 0.05), kd = u ? u.z : 0, h = k.top - 0.42 * kd; if (h > hi) { hi = h; hit = k; d = kd; } }); if (!hit) return { ride: P.ride, d: null }; return { ride: P.vy - P.b.y, d, top: hit.top, y: P.b.y, vy: P.vy, key: hit.x + ',' + hit.z, n: jellyU.uKeys.value.filter((v) => v.w > 0.5).length }; },
         // (QA: what stands between the camera and your runner: rays to your feet, waist and head; the first thing each one meets, if
         // it's not you)
         occl: () => {

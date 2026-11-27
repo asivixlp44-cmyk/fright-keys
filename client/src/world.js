@@ -1359,7 +1359,7 @@ export function buildHub(wi, opts) {
     }
     const { noC, noB } = foyerKeyless();
     const keyless = (x, z, m) => noC.some(([cx, cz, r]) => (x - cx) ** 2 + (z - cz) ** 2 < (r + m) ** 2) || noB.some(([a, b, c, d]) => x > a - m && x < b + m && z > c - m && z < d + m);
-    keyRows(hubKeys, fkw.keys, R, low, P.x0 + 1.2, P.x1 - 1.2, P.z0 + 0.6, P.z1 - 1.2, (x, z) => keyless(x, z, 2.2), { pitch: low ? 6.6 : 5.4, h: 0.45, lg: fkw.legend, gl: fkw.glow });
+    keyRows(hubKeys, fkw.keys, R, low, P.x0 + 1.2, P.x1 - 1.2, P.z0 + 0.6, P.z1 - 1.2, (x, z) => keyless(x, z, 2.2), { pitch: low ? 6.6 : 5.4, h: 0.82, lg: fkw.legend, gl: fkw.glow });
     // (the floor's foundation: its top a little under the tiles, never level with them: two faces at one height flicker)
     const mx = (P.x0 + P.x1) / 2, mz = (P.z0 + P.z1) / 2, Wd2 = P.x1 - P.x0, D2 = P.z1 - P.z0;
     S0.box(0, -1.05, mz + 1.0, Wd2 + 4.8, 1.6, D2 + 5.2, Wd.wall2, { tile: 8 });
@@ -1626,7 +1626,7 @@ export function buildHub(wi, opts) {
                 for (let i = 0; i < n; i++) {
                     const o2 = (i + 0.5) / n * lng - lng / 2, hl = lng / n / 2 * gap, hs = sht / 2 * (n > 1 ? 0.98 : 1);
                     const kx = p.x + (along ? 0 : o2), kz = p.z + (along ? o2 : 0), hx = along ? hs : hl, hz = along ? hl : hs;
-                    domes.push({ x: kx, z: kz, y: f + p.top + 0.12, r: hz, sx: hx, h: 1.1, c: kw.keys[Math.abs(Math.round(kx * 3 + kz)) % 3], lg: kw.legend, gl: kw.glow, L: hx > hz * 1.3 ? -1 : undefined });
+                    domes.push({ x: kx, z: kz, y: f + p.top + 0.12, up: p.top + 0.12, r: hz, sx: hx, h: 1.1, c: kw.keys[Math.abs(Math.round(kx * 3 + kz)) % 3], lg: kw.legend, gl: kw.glow, L: hx > hz * 1.3 ? -1 : undefined });
                 }
             } else {
                 // a spring key: a great spacebar riding a coiled steel spring out of the lava, on an iron seat
@@ -1634,7 +1634,7 @@ export function buildHub(wi, opts) {
                 S.box(p.x, -1.45, p.z, p.sx * 0.9, 0.9, p.sz * 0.9, st.metal, { tile: 8 });
                 Pq.box(p.x, -0.92, p.z, p.sx * 0.62, 0.22, p.sz * 0.62, st.dark, { soft: !low });
                 springs.push({ x: p.x, z: p.z, y0: f - 0.82, y1: bottom + 0.06, rx: hx * 0.8, rz: hz * 0.7 });
-                domes.push({ x: p.x, z: p.z, y: top, r: hz * 0.9, sx: hx * 1.05, h: 0.62, c: kw.keys[1], lg: kw.glow ? kw.legend : 0xf0e8d8, gl: kw.glow, L: 56 });
+                domes.push({ x: p.x, z: p.z, y: top, up: p.top + 0.12, r: hz * 0.9, sx: hx * 1.05, h: 0.62, c: kw.keys[1], lg: kw.glow ? kw.legend : 0xf0e8d8, gl: kw.glow, L: 56 });
             }
         }
         for (const o of icy) decal(D, 7, 0, fy((o.z0 + o.z1) / 2) + 0.06, (o.z0 + o.z1) / 2, hw, (o.z1 - o.z0) / 2, 0xffffff, 0, 1, 0);
@@ -1643,6 +1643,7 @@ export function buildHub(wi, opts) {
         const k0 = domes.length;
         keyRows(domes, kw.keys, R, low, -hw + 2.4, hw - 2.4, zn + 6, zs - 7, (x, z) => {
             if (Math.abs(z - gz) < 6.5 || Math.abs(z - ze) < 6.5) return true;
+            if (k > 0 && ((Math.abs(x - (hw - 2.0)) < 4.4 && Math.abs(z - (gz - 8.2)) < 4.4) || (Math.abs(x - SW.claimPad(k).x) < 4.8 && Math.abs(z - SW.claimPad(k).z) < 4.8))) return true;
             for (const o of lakes) if (z > o.z0 - 2.6 && z < o.z1 + 2.6) return true;
             for (const o of icy) if (inRect(o, x, z)) return true;
             for (const o of list) {
@@ -1731,6 +1732,8 @@ export function buildHub(wi, opts) {
     const jelly = {
         meshes: [...courseKeys.meshes, ...squareKeys.meshes], count: courseKeys.count + squareKeys.count,
         update(c, force) { courseKeys.update(c, force); squareKeys.update(c, force); },
+        keysAt(x, z, r, fn) { courseKeys.keysAt(x, z, r, fn); squareKeys.keysAt(x, z, r, fn); },
+        keyTopAt(x, z, r) { const a = courseKeys.keyTopAt(x, z, r), b = squareKeys.keyTopAt(x, z, r); return a === null ? b : b === null ? a : Math.max(a, b); },
         showAll() { courseKeys.showAll(); squareKeys.showAll(); },
         dispose() { courseKeys.dispose(); squareKeys.dispose(); },
     };

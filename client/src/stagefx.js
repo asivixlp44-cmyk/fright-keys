@@ -557,13 +557,13 @@ export function buildStageFx(group, wi, Wd, st, low) {
         // a key: still, or pressed down and glitching (jumping about in little steps), glitching out (shrinking in steps, squashing,
         // dropping away), flickering back up
         const u = lt - ti.hitAt;
-        let y = 0.2, jx = 0, jz = 0, s = 1, sy = 1;
+        let y = -0.02, jx = 0, jz = 0, s = 1, sy = 1;
         const yf = ti.f || 0;
         if (ti.state !== 0) {
-            if (u < TILE.shake) { const st = Math.floor(u * 24); y = 0.2 - 0.2 * Math.min(1, u / 0.08); jx = (hash2(st, ti.x) - 0.5) * 0.5; jz = (hash2(ti.z, st + 0.5) - 0.5) * 0.5; }
+            if (u < TILE.shake) { const st = Math.floor(u * 24); y = -0.02 - 0.2 * Math.min(1, u / 0.08); jx = (hash2(st, ti.x) - 0.5) * 0.5; jz = (hash2(ti.z, st + 0.5) - 0.5) * 0.5; }
             else if (u < TILE.shake + 0.7) { const f = u - TILE.shake, st = Math.floor(f * 20); y = -f * f * 22; jx = (hash2(st, ti.x) - 0.5) * 2.2 * f; s = Math.max(0, 1 - Math.floor(f * 9) / 6); sy = st % 2 ? 0.45 : 1; }
             else if (u < TILE.shake + TILE.back) s = 0;
-            else if (u < TILE.shake + TILE.back + 0.4) { const f = (u - TILE.shake - TILE.back) / 0.4; y = -1.2 + f * 1.4; s = Math.floor(f * 5) / 5 + 0.2; sy = Math.floor(u * 30) % 2 ? 0.6 : 1; }
+            else if (u < TILE.shake + TILE.back + 0.4) { const f = (u - TILE.shake - TILE.back) / 0.4; y = -1.2 + f * 1.18; s = Math.floor(f * 5) / 5 + 0.2; sy = Math.floor(u * 30) % 2 ? 0.6 : 1; }
         }
         return m4.compose(v3.set(ti.x + jx, y + yf, ti.z + jz), q4.identity(), s3.set(s, s * sy, s));
     };
@@ -756,7 +756,7 @@ export function buildStageFx(group, wi, Wd, st, low) {
                 const bMoved = slide(wBlinks, camZ, R_BLINKS);
                 for (let i = wBlinks.lo; i < wBlinks.hi; i++) {
                     const b = blinks[i], u = blinkPhase(b.o, b.ri, t), on = u < b.o.on;
-                    let y = b.f + 0.2, sc = 1, rx = 0, rz = 0, fl = 0;
+                    let y = b.f - 0.02, sc = 1, rx = 0, rz = 0, fl = 0;
                     if (on) {
                         if (u < 0.22) { const k2 = u / 0.22; y -= 2.4 * (1 - k2); sc = k2; }
                         if (u > b.o.on - BLINK.warn) { const w2 = (u - (b.o.on - BLINK.warn)) / BLINK.warn; rx = Math.sin(lt * 71 + b.x) * 0.07 * w2; rz = Math.cos(lt * 57 + b.z) * 0.07 * w2; fl = w2; y -= 0.15 * w2; if (Math.floor(lt * 30 + b.z) % 3 === 0) sc *= 0.9; }

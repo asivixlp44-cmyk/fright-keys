@@ -4,7 +4,7 @@
 //   buildSprings(list, low)   list: [{ x, z, y0 (its foot), y1 (the key's underside), rx, rz (its radius across x and z) }]
 import { T } from './engine.js';
 import { CU } from './clock.js';
-import { jellyU, KEY_TYPE_GLSL } from './keycaps.js';
+import { jellyU, KEY_TYPE_GLSL, KEYS_N, HIT_N } from './keycaps.js';
 import { litMaterial } from './lightfield.js';
 
 // a coil of radius 1 and height h (the tube's section in real studs when scaled by about R across), a collar at each end
@@ -51,9 +51,9 @@ export function buildSprings(list, low) {
     const g = coilGeo(h, R, low);
     const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
     m.onBeforeCompile = (sh) => {
-        sh.uniforms.uNow = CU.uNow; sh.uniforms.uPress = jellyU.uPress; sh.uniforms.uHit = jellyU.uHit;
+        sh.uniforms.uNow = CU.uNow; sh.uniforms.uKeys = jellyU.uKeys; sh.uniforms.uHit = jellyU.uHit;
         sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-uniform float uNow; uniform vec4 uPress[8]; uniform vec4 uHit[16];`).replace('#include <begin_vertex>', `#include <begin_vertex>
+uniform float uNow; uniform vec4 uKeys[${KEYS_N}]; uniform vec4 uHit[${HIT_N}];`).replace('#include <begin_vertex>', `#include <begin_vertex>
 {
 ${KEY_TYPE_GLSL}
     // squashed from its foot as its key goes down

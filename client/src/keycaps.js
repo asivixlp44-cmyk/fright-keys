@@ -3,9 +3,9 @@
 // bevel, a dished top with its letter on it) and a plain tapered block further off. The keys are kept in chunks along the course; each
 // frame the chunks the camera sees are picked (near ones sculpted, far ones plain, the rest none) and only when that choice changes are
 // their instances copied into the two meshes: two draws for every key in view.
-// The typing is all in the vertex shader: a key clacks down under whoever stands on it (uPress: up to 8 feet or monsters) and every
-// footstep sends a ripple out that sets the keys round it bobbing like a fast typist's (uHit: the last 16 steps, each a time and a
-// strength). Lit (Lambert) and by the halls' baked light (lightfield.js): aged plastic in rich colours (richKey), every key a shade of
+// The typing: the keys right under a foot go down (each key a spring of its own, worked out here: pressAt) and spring back up with a
+// little overshoot; the vertex shader moves them (uKeys: the moving ones). A hard landing also sends a small shiver through the keys
+// round it (uHit). Lit (Lambert) and by the halls' baked light (lightfield.js): aged plastic in rich colours (richKey), every key a shade of
 // its own, grimed round its dish and polished and scratched where it's walked on, dark down in the gaps, a lit rim on its bevel; the
 // letters come from one crisp glyph atlas (pressed into the plastic; glowing in the sectors whose legends glow: unlit colour added, no
 // bloom).
@@ -14,13 +14,19 @@ import { CU } from './clock.js';
 import { litMaterial } from './lightfield.js';
 import { grainNoise } from './textures.js';
 
-const PRESS_N = 8, HIT_N = 16;
-// how high a key's top stands over the floor the runners walk on, and how far a press pushes it down (so a pressed key's top sits
-// just under your foot and the keys round it stand a little proud)
-export const KEY_TOP = 0.22, KEY_TRAVEL = 0.3;
+export const KEYS_N = 24, HIT_N = 6;
+// how high a key's top stands over the floor the runners walk on, and how far a press pushes it down. A pressed key still stands a
+// little over the floor (never sinking into it); whoever stands on it rides on its pressed top (KEY_TOP - KEY_TRAVEL over the floor)
+export const KEY_TOP = 0.6, KEY_TRAVEL = 0.42;
+// how far round a foot counts as on a key (enough to bridge the gaps between the widest keys)
+export const FOOT = 0.65;
+// how far to draw a runner above (or under) where it stands, h studs over the floor, on keys whose tops stand `top` studs over it: on
+// the pressed key's top. 0 off the keys, and 0 when it's standing on something else well above or below them
+export const rideOn = (top, h) => { if (top === null) return 0; const r = top - KEY_TRAVEL - h; return r > -0.45 && r < 0.35 ? r : 0; };
 // shared by every keycap mesh (the world's and a race's): set by main.js every frame; the legends by the world being shown
 export const jellyU = {
-    uPress: { value: Array.from({ length: PRESS_N }, () => new T.Vector4(0, 0, 1, 0)) },
+    // the keys moving now: [its x, its z, how far down (0 up .. 1 bottomed out), 1 used]
+    uKeys: { value: Array.from({ length: KEYS_N }, () => new T.Vector4(0, 0, 0, 0)) },
     uHit: { value: Array.from({ length: HIT_N }, () => new T.Vector4(0, 0, -99, 0)) },
     uLegend: { value: new T.Color(0x1e3a24) },
     uGlow: { value: 0 },
@@ -31,13 +37,40 @@ export const jellyU = {
     uGlyphs: { value: null },
 };
 export const keysU = jellyU;
-let hitAt = 0, pressN = 0;
+let hitAt = 0;
 // a footstep (or a landing, or a monster coming down) at x, z: amp 1 a step, more for a landing
 export function jellyHit(x, z, amp) { const h = jellyU.uHit.value[hitAt]; h.set(x, z, CU.uNow.value, amp ?? 1); hitAt = (hitAt + 1) % HIT_N; }
-// who's standing on the keys this frame: begin, then press(x, z, radius, strength 0..1) for each (at most 8)
-export function jellyPressBegin() { pressN = 0; }
-export function jellyPress(x, z, r, k) { if (pressN >= PRESS_N) return; jellyU.uPress.value[pressN++].set(x, z, r, k); }
-export function jellyPressEnd() { for (let i = pressN; i < PRESS_N; i++) jellyU.uPress.value[i].w = 0; }
+// the keys moving now, each a spring: pressBegin(), then pressAt(keys, x, z, r, mine) for every foot this frame, then pressEnd(dt)
+const live = new Map();
+export function pressBegin() { for (const s of live.values()) { s.was = s.on; s.on = false; } }
+// the keys of J under a foot at (x, z), r wide, held down; returns how many of them weren't held last frame (they clack)
+export function pressAt(J, x, z, r, mine) {
+    let fresh = 0;
+    J.keysAt(x, z, r, (k) => {
+        let s = live.get(k);
+        if (!s) live.set(k, s = { x: k.x, z: k.z, d: 0, v: 0, on: false, was: false, mine: false });
+        if (!s.on && !s.was) fresh++;
+        s.on = true;
+        if (mine) s.mine = true;
+    });
+    return fresh;
+}
+export function pressEnd(dt) {
+    const T0 = Math.min(0.1, Math.max(0, dt)), n = Math.max(1, Math.ceil(T0 * 120)), h = T0 / n, U = jellyU.uKeys.value;
+    let at = 0;
+    for (const [k, s] of live) {
+        // held: down quickly, bottoming out; let go: springs back up with a small bounce
+        for (let i = 0; i < n; i++) {
+            s.v += (s.on ? (1 - s.d) * 1100 - s.v * 52 : -s.d * 420 - s.v * 22) * h;
+            s.d += s.v * h;
+            if (s.d > 1.1) { s.d = 1.1; if (s.v > 0) s.v = 0; }
+        }
+        if (!s.on && Math.abs(s.d) < 0.004 && Math.abs(s.v) < 0.06) live.delete(k);
+    }
+    // (yours first: should more keys be moving than the shader takes, it's others' that go unseen, never the one under you)
+    for (let mine = 1; mine >= 0; mine--) for (const s of live.values()) if (+s.mine === mine && at < KEYS_N) U[at++].set(s.x, s.z, s.d, 1);
+    for (; at < KEYS_N; at++) U[at].w = 0;
+}
 // the world's legends: their colour and how much they glow (0 printed, 1 backlit)
 export function setKeyLegend(color, glow, rgb, flash) { jellyU.uLegend.value.set(color); jellyU.uGlow.value = glow || 0; jellyU.uRgb.value = rgb || 0; if (flash !== undefined) jellyU.uFlash.value.set(flash); }
 
@@ -139,18 +172,19 @@ function keyGeo(level) {
 export const KEY_TYPE_GLSL = `
 vec3 jIp = instanceMatrix[3].xyz;
 float jPress = 0.0;
-for (int i = 0; i < ${PRESS_N}; i++) { vec4 P = uPress[i]; if (P.w > 0.0) { float d = length(jIp.xz - P.xy); jPress = max(jPress, P.w * (1.0 - smoothstep(P.z * 0.4, P.z, d))); } }
+// (the moving keys: found by their own middle)
+for (int i = 0; i < ${KEYS_N}; i++) { vec4 K = uKeys[i]; if (K.w > 0.5 && abs(jIp.x - K.x) < 0.05 && abs(jIp.z - K.y) < 0.05) { jPress = K.z; break; } }
 float jWob = 0.0;
 for (int i = 0; i < ${HIT_N}; i++) {
     vec4 H = uHit[i]; float age = uNow - H.z;
     if (age > 0.0 && age < 1.2) {
         float d = length(jIp.xz - H.xy), a2 = age - d * 0.03;
-        if (a2 > 0.0) jWob += H.w * (1.0 - smoothstep(1.5, 5.0 + age * 6.0, d)) * exp(-a2 * 5.5) * sin(a2 * 30.0);
+        if (a2 > 0.0) jWob += H.w * (1.0 - smoothstep(1.5, 4.0 + age * 5.0, d)) * exp(-a2 * 7.0) * sin(a2 * 28.0);
     }
 }
-jWob = clamp(jWob, -1.2, 1.2);
-// down under a foot (a key bottoms out with a touch of overshoot), bobbing with the ripples of the footsteps round it
-float jDy = -${KEY_TRAVEL.toFixed(2)} * jPress - 0.1 * jWob;
+jWob = clamp(jWob, -1.0, 1.0);
+// down under a foot, a small shiver round a hard landing (never on a key someone's standing on)
+float jDy = -${KEY_TRAVEL.toFixed(2)} * jPress - 0.06 * jWob * (1.0 - clamp(jPress, 0.0, 1.0));
 `;
 const mats = new Map();
 // (flat: outside the halls, lit evenly: lightfield.js; the same program)
@@ -161,15 +195,15 @@ function keyMaterial(key, low, legend, flat) {
     glyphAtlas();
     m = new T.MeshLambertMaterial({ color: 0xffffff });
     m.onBeforeCompile = (sh) => {
-        sh.uniforms.uNow = CU.uNow; sh.uniforms.uPress = jellyU.uPress; sh.uniforms.uHit = jellyU.uHit; sh.uniforms.uGrain = { value: grainNoise() };
+        sh.uniforms.uNow = CU.uNow; sh.uniforms.uKeys = jellyU.uKeys; sh.uniforms.uHit = jellyU.uHit; sh.uniforms.uGrain = { value: grainNoise() };
         sh.uniforms.uLegend = jellyU.uLegend; sh.uniforms.uGlow = jellyU.uGlow; sh.uniforms.uGlyphs = jellyU.uGlyphs; sh.uniforms.uRgb = jellyU.uRgb; sh.uniforms.uFlash = jellyU.uFlash;
         sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-attribute float aY; attribute vec2 aUv; attribute float aL; attribute vec4 aLg; uniform float uNow; uniform vec4 uPress[${PRESS_N}]; uniform vec4 uHit[${HIT_N}];
+attribute float aY; attribute vec2 aUv; attribute float aL; attribute vec4 aLg; uniform float uNow; uniform vec4 uKeys[${KEYS_N}]; uniform vec4 uHit[${HIT_N}];
 varying float vY; varying vec2 vUv; varying float vL; varying float vPress; varying float vHue; varying vec4 vLg; varying float vKh;`)
             .replace('#include <begin_vertex>', `#include <begin_vertex>
 ${KEY_TYPE_GLSL}
 transformed.y += jDy / max(0.2, instanceMatrix[1].y);
-vY = aY; vUv = aUv; vL = aL; vLg = aLg; vPress = jPress; vHue = jIp.z * 0.011 + jIp.x * 0.017 - uNow * 0.22;
+vY = aY; vUv = aUv; vL = aL; vLg = aLg; vPress = clamp(jPress, 0.0, 1.0); vHue = jIp.z * 0.011 + jIp.x * 0.017 - uNow * 0.22;
 vKh = fract(sin(dot(jIp.xz, vec2(12.9898, 78.233))) * 43758.5453);`);
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform float uRgb; uniform vec3 uFlash; uniform sampler2D uGlyphs; uniform sampler2D uGrain; varying float vY; varying vec2 vUv; varying float vL; varying float vPress; varying float vHue; varying vec4 vLg; varying float vKh;`)
@@ -203,7 +237,7 @@ if (vY > 0.99 && vL >= 0.0) {
 ${low ? '' : 'if (length(vViewPosition) < 7.0) { float dk = 1.0 - smoothstep(3.0, 7.0, length(vViewPosition)); if (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < dk * 2.0) discard; }'}`)
             .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 // a little of its own colour (bright keycap plastic), the letters backlit where the world's legends glow, a pressed key's flash
-totalEmissiveRadiance += diffuseColor.rgb * (0.12 * vPress) + jLc * jLeg * uGlow * 1.25 + (uRgb > 0.01 && uGlow > 0.5 ? jLc : uFlash) * vPress * 0.5 * smoothstep(0.55, 1.0, vY);`);
+totalEmissiveRadiance += diffuseColor.rgb * (0.1 * vPress) + jLc * jLeg * uGlow * 1.25 + (uRgb > 0.01 && uGlow > 0.5 ? jLc : uFlash) * vPress * 0.36 * smoothstep(0.55, 1.0, vY);`);
     };
     m.customProgramCacheKey = () => 'sbe-key-' + key;
     litMaterial(m, { base: 0.78, gain: 1.08, self: 0.06, key: 'keys', vertex: true, low, flat });
@@ -220,6 +254,26 @@ export function buildJelly(parent, list, o) {
     o = o || {};
     const low = !!o.low, C = o.chunk || 36, NEAR = o.near ?? (low ? 80 : 105), FAR = o.far ?? (low ? 240 : 380), y0 = o.y ?? KEY_TOP;
     const nearG = keyGeo(low ? 1 : 2), farG = keyGeo(0);
+    // which keys are under a point: a grid of cells, each the keys whose tops reach into it
+    const CELL = 8, grid = new Map(), cell = (i, j) => i * 65536 + j;
+    for (const d of list) {
+        // (top: how high it stands over its own floor: the floor keys KEY_TOP, a stepping key's own: up)
+        d.hx = (d.sx ?? d.r) * 0.9; d.hz = d.r * 0.9; d.top = d.up ?? KEY_TOP; d.seen = 0;
+        for (let i = Math.floor((d.x - d.hx) / CELL), i1 = Math.floor((d.x + d.hx) / CELL); i <= i1; i++)
+            for (let j = Math.floor((d.z - d.hz) / CELL), j1 = Math.floor((d.z + d.hz) / CELL); j <= j1; j++) { const k = cell(i, j); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(d); }
+    }
+    let seek = 0;
+    const keysAt = (x, z, r, fn) => {
+        seek++;
+        for (let i = Math.floor((x - r) / CELL), i1 = Math.floor((x + r) / CELL); i <= i1; i++)
+            for (let j = Math.floor((z - r) / CELL), j1 = Math.floor((z + r) / CELL); j <= j1; j++) {
+                const a = grid.get(cell(i, j));
+                if (a) for (const d of a) if (d.seen !== seek && Math.abs(x - d.x) < d.hx + r && Math.abs(z - d.z) < d.hz + r) { d.seen = seek; fn(d); }
+            }
+    };
+    let topBest = null;
+    const topFn = (d) => { if (topBest === null || d.top > topBest) topBest = d.top; };
+    const keyTopAt = (x, z, r) => { topBest = null; keysAt(x, z, r, topFn); return topBest; };
     // the chunks: by z (and x for Lab HQ's carpets), each its instances' matrices, colours and letters ready to copy
     const byKey = new Map();
     for (const d of list) {
@@ -278,7 +332,7 @@ export function buildJelly(parent, list, o) {
         }
     };
     const J = {
-        meshes: [nearM, farM], count: list.length,
+        meshes: [nearM, farM], count: list.length, keysAt, keyTopAt,
         // every frame: which chunks the camera sees, and how close; the meshes are refilled only when that changes
         update(camera, force) {
             camera.updateMatrixWorld();
