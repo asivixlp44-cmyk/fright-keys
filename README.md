@@ -187,7 +187,7 @@ the PC, so these are on the low side.
 A back-to-back run on the same PC (same day, interleaved) with the art from before the realism pass: the new graphics cost about
 15% more CPU time per frame on the throttled devices (roughly 2 ms at 4x), mostly during chases; the see-through window costs
 nothing measurable. The first build (before the realism pass and the new features) measured 66-137 FPS on the same simulated devices
-on a quieter PC.
+earlier the same day.
 
 ## Testing
 
