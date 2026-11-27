@@ -260,7 +260,7 @@ body.panelopen #toasts { top: auto !important; bottom: max(0.5rem, env(safe-area
 #bigText { position: absolute; left: 50%; top: var(--lane); transform: translate(-50%, -50%); width: max-content; max-width: 94vw; text-align: center; line-height: 1.04; font-family: var(--chunky); font-size: 3.1rem; letter-spacing: 0.03em; pointer-events: none; z-index: 5; }
 #bigText.go { animation: laneIn 1.9s cubic-bezier(0.2, 1.5, 0.4, 1) forwards; }
 /* with the stage bar up, the toasts start lower: the big moments' lane moves down out of their way */
-body.wallbar { --lane: 28%; }
+body.wallbar { --lane: 31.5%; }
 #winPop { position: absolute; left: 50%; top: var(--lane); transform: translate(-50%, -50%); display: flex; align-items: center; gap: 0.5rem; font-family: var(--chunky); font-size: 3.5rem; color: var(--yellow); white-space: nowrap; pointer-events: none; z-index: 6; }
 #winPop .wc { font-size: 3.5rem; }
 #winPop.go { animation: laneIn 1.5s cubic-bezier(0.2, 1.6, 0.4, 1) forwards; }
@@ -341,7 +341,7 @@ body.padhud #padHint .pm, body.padhud #tips { display: none !important; }
     #bigText { font-size: 2.4rem; }
     #popup { top: calc(var(--lane) + 2.2rem); padding: 0.5rem 1.4rem 0.6rem; } #popup .pi { font-size: 2rem; } #popup b { font-size: 1.6rem; } #popup small { font-size: 0.95rem; }
     /* the stage bar and its toasts up: the big words move down out of their way */
-    body.wallbar { --lane: 32%; }
+    body.wallbar { --lane: 36.5%; }
     #countdown { font-size: 5rem; }
 }
 /* ===== portrait phones (a scrolling feed of games): everything sized by the screen's width. The Music square and the round buttons

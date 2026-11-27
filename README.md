@@ -172,20 +172,22 @@ the halls.
 - **Weak devices:** phones and weak PCs start on Low (fewer decals, simpler props and meshes, one music loop per song). When the
   frame rate drops, the resolution drops first, then the quality.
 
-Measured with `tests/perf.mjs` in headless Chrome on Intel UHD integrated graphics (2026-11-27). The weak laptop and the phones
-are simulated: CPU throttled 4x, Low quality, the phones with touch at 2x. Frames per second are limited by headless Chrome's pacing:
-it often presents every other refresh, shown as "70 of 140". The CPU work per frame shows the headroom.
+Measured with `tests/perf.mjs` in headless Chrome on Intel UHD integrated graphics (2026-11-27, final build). The weak laptop and the
+phones are simulated: CPU throttled 4x, Low quality, the phones with touch at 2x. Other programs (a browser, an editor) were running on
+the PC, so these are on the low side.
 
-| Device | Running the course | Clackjaw's chase | Grin Bridge | Spawn | CPU work / frame | Draw calls / triangles |
-|---|---|---|---|---|---|---|
-| Desktop 1920x1080, High | 83 FPS | 71 FPS | 77 FPS | 72 FPS | 1.6-2.3 ms | 32-38 / 62-123k |
-| Desktop 1600x900, Medium | 123 FPS | 122 FPS | 125 FPS | 143 FPS | 1.1-1.5 ms | 31-37 / 62-121k |
-| Weak laptop 1366x768, Low, CPU 4x | 114 FPS | 87 FPS | 67 FPS (of 135) | 71 FPS (of 142) | 4.4-5.6 ms | 26-31 / 34-59k |
-| Phone 844x390, Low, CPU 4x | 79 FPS | 68 FPS (of 136) | 70 FPS (of 140) | 71 FPS (of 143) | 4.7-6.1 ms | 26-36 / 34-61k |
-| Phone 390x844, Low, CPU 4x | 66 FPS (of 133) | 70 FPS (of 140) | 70 FPS (of 140) | 72 FPS (of 144) | 4.4-5.3 ms | 26-29 / 33-55k |
+| Device | Running the course | Clackjaw's chase | Grin Bridge | Spawn | CPU work / frame |
+|---|---|---|---|---|---|
+| Desktop 1920x1080, High | 72 FPS | 68 FPS | 72 FPS | 71 FPS | 2.2-2.5 ms |
+| Desktop 1600x900, Medium | 82 FPS | 71 FPS | 108 FPS | 75 FPS | 1.5-2.5 ms |
+| Weak laptop 1366x768, Low, CPU 4x | 83 FPS | 35 FPS | 52 FPS | 58 FPS | 7.5-17.7 ms |
+| Phone 844x390, Low, CPU 4x | 55 FPS | 32 FPS | 40 FPS | 64 FPS | 10-16 ms |
+| Phone 390x844, Low, CPU 4x | 34 FPS | 28 FPS | 25 FPS | 30 FPS | 15-26 ms |
 
-No frame took over 50 ms at the spawn, on a treadmill or on the Grin Bridge. On the 4x-throttled CPUs, one frame of 50-83 ms showed
-up while running or chased.
+A back-to-back run on the same PC (same day, interleaved) with the art from before the realism pass: the new graphics cost about
+15% more CPU time per frame on the throttled devices (roughly 2 ms at 4x), mostly during chases; the see-through window costs
+nothing measurable. The first build (before the realism pass and the new features) measured 66-137 FPS on the same simulated devices
+on a quieter PC.
 
 ## Testing
 
